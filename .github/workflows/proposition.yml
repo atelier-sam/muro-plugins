@@ -1,0 +1,276 @@
+# Contrôle une proposition de plugin : lire, construire deux fois, répondre.
+#
+# Tout ce qui vient d'une demande est hostile. Les décisions sont dans l'outil (`muro-plugin catalogue demande|depot|failles|reponse`),
+# essayé à part ; ce fichier ne fait que l'appeler. Ce qui se tient ici :
+#  - aucun droit par défaut ; seul « répondre » écrit, et seulement sur la demande ; il ne lance rien de ce qui a été construit ;
+#  - une valeur venue d'une demande n'entre jamais dans un script : elle passe par une variable d'environnement, entre guillemets ;
+#  - le commit est figé par « lire » ; toute la suite ne connaît que lui ;
+#  - d'un travail à l'autre, les verdicts passent par les SORTIES des travaux, pas par des fichiers déposés : le code de l'auteur
+#    pourrait remplacer un fichier déposé, pas la sortie d'un travail fini ;
+#  - ces sorties sont courtes (32 Kio au plus chacune, l'outil y veille) : au-delà de 128 Kio, Linux refuse de lancer la commande ;
+#  - aucun cache, aucun secret, aucune action qui récupère le code : git le fait, sans configuration ni conversion, et l'outil
+#    vérifie que chaque fichier sorti est celui du commit.
+name: Proposition
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+# Un seul contrôle à la fois par demande : le dernier texte compte.
+concurrency:
+  group: demande-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # L'outil, fabriqué par `Scripts/outil-linux.sh` et joint à une version de Muro. L'empreinte à zéro refuse tout : elle se remplit
+  # quand le fichier est publié.
+  OUTIL_ADRESSE: https://github.com/atelier-sam/muro/releases/download/v0.2.0/muro-plugin-linux-x86_64
+  OUTIL_SHA256: "63112e33bf4e33bb78fba40a2a709287274761e675a6369676295a961b8734a4"
+  # Ne lit que `Cargo.lock`, sans lancer cargo : il passe donc AVANT la construction, là où rien de l'auteur n'a tourné.
+  AUDIT_ADRESSE: https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz
+  AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+  KIT: https://github.com/atelier-sam/muro
+  RUST: 1.100.1
+  # git sans configuration de la machine : ni filtre (LFS lirait une adresse écrite par l'auteur), ni autre protocole, ni question.
+  GIT_CONFIG_NOSYSTEM: "1"
+  GIT_CONFIG_GLOBAL: /dev/null
+  GIT_TERMINAL_PROMPT: "0"
+  GIT_ALLOW_PROTOCOL: https
+
+jobs:
+  lire:
+    name: Lire
+    if: contains(github.event.issue.labels.*.name, 'plugin') && github.event.issue.state == 'open'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      issues: read # compter les demandes ouvertes de ce compte
+      actions: read # compter les passages du robot pour ce compte
+    outputs:
+      suite: ${{ steps.failles.outputs.suite }}
+      demande: ${{ steps.commit.outputs.demande || steps.demande.outputs.demande }}
+      depot: ${{ steps.depot.outputs.depot }}
+      failles: ${{ steps.failles.outputs.failles }}
+    steps:
+      - name: Installer l'outil
+        run: &installer |
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$RUNNER_TEMP/outil" "$OUTIL_ADRESSE"
+          echo "$OUTIL_SHA256  $RUNNER_TEMP/outil" | sha256sum --check --strict
+          chmod 700 "$RUNNER_TEMP/outil"
+
+      - name: Lire la demande
+        id: demande
+        env:
+          NUMERO: ${{ github.event.issue.number }}
+          COMPTE: ${{ github.event.issue.user.login }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Le texte se prend dans le fichier de l'événement : trop long, il ne passerait pas par une variable.
+          jq --raw-output --join-output '.issue.body // ""' "$GITHUB_EVENT_PATH" > corps.md
+          gh api --method GET "repos/$GITHUB_REPOSITORY/issues" \
+            -f creator="$COMPTE" -f state=open -f labels=plugin -f sort=created -f direction=asc -f per_page=100 > liste.json
+          jq --compact-output --argjson n "$NUMERO" \
+            '{numero: $n, ouvertes: [.[] | select(has("pull_request") | not) | .number]}' liste.json > ouvertes.json
+          # Chaque ouverture, modification ou réouverture est un passage. GitHub muet : le travail s'arrête ici, rien ne passe.
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
+            -f actor="$COMPTE" -f created=">=$(date --utc --date '25 hours ago' +%Y-%m-%dT%H:%M:%SZ)" -f per_page=100 > passages-lus.json
+          jq --compact-output --argjson ici "$GITHUB_RUN_ID" \
+            '{maintenant: (now | floor), passages: [.workflow_runs[] | select(.id != $ici) | .created_at | fromdateiso8601]}' \
+            passages-lus.json > passages.json
+          code=0
+          "$RUNNER_TEMP/outil" catalogue demande corps.md --ouvertes ouvertes.json --passages passages.json > demande.json || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          echo "demande=$(jq --compact-output . demande.json)" >> "$GITHUB_OUTPUT"
+          [ "$code" = 1 ] || echo "suite=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Figer le commit de l'étiquette
+        id: commit
+        if: steps.demande.outputs.suite == 'oui'
+        run: |
+          depot="$(jq --raw-output .depot demande.json)"
+          version="$(jq --raw-output .version demande.json)"
+          # Un dépôt privé ou absent ne répond pas : sans étiquette, l'outil refuse et dit quoi vérifier.
+          git ls-remote --tags "$depot" "refs/tags/$version" "refs/tags/$version^{}" "refs/tags/v$version" "refs/tags/v$version^{}" \
+            > etiquettes || : > etiquettes
+          code=0
+          "$RUNNER_TEMP/outil" catalogue demande corps.md --etiquettes etiquettes > demande.json || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          echo "demande=$(jq --compact-output . demande.json)" >> "$GITHUB_OUTPUT"
+          [ "$code" = 1 ] || echo "suite=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Récupérer le commit figé
+        if: steps.commit.outputs.suite == 'oui'
+        run: &recuperer |
+          depot="$(jq --raw-output .depot demande.json)"
+          commit="$(jq --raw-output .commit demande.json)"
+          git init --quiet auteur
+          # Passe avant tout `.gitattributes` du dépôt : git écrit les octets du commit, sans les convertir.
+          mkdir -p auteur/.git/info
+          echo '* -text -eol -ident -filter !working-tree-encoding' > auteur/.git/info/attributes
+          git -C auteur fetch --quiet --depth 1 --no-tags --no-recurse-submodules "$depot" "$commit"
+          git -C auteur checkout --quiet --detach "$commit"
+          # De quoi vérifier : ce que le commit contient, et l'empreinte de ce qui est sorti. L'outil compare.
+          git -C auteur ls-tree -r -z "$commit" > arbre
+          git -C auteur ls-tree -r "$commit" | sed --quiet 's/^100[0-7]* blob [0-9a-f]*\t//p' \
+            | git -C auteur hash-object --no-filters --stdin-paths > empreintes
+
+      - name: Juger le dépôt, sans rien lancer
+        id: depot
+        if: steps.commit.outputs.suite == 'oui'
+        run: |
+          git ls-remote --tags "$KIT" > kit
+          code=0
+          "$RUNNER_TEMP/outil" catalogue depot auteur --demande demande.json --kit kit --arbre arbre --empreintes empreintes \
+            > depot.json || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          echo "depot=$(jq --compact-output . depot.json)" >> "$GITHUB_OUTPUT"
+          [ "$code" = 1 ] || echo "suite=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Chercher les failles connues
+        id: failles
+        if: steps.depot.outputs.suite == 'oui'
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$RUNNER_TEMP/audit.tgz" "$AUDIT_ADRESSE"
+          echo "$AUDIT_SHA256  $RUNNER_TEMP/audit.tgz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/audit"
+          tar --extract --gzip --file "$RUNNER_TEMP/audit.tgz" --directory "$RUNNER_TEMP/audit" --strip-components 1
+          verrou="$PWD/auteur/$(jq --raw-output .verrou depot.json)"
+          # Il finit par 1 quand il trouve une faille : seul son document compte, et un document sans liste arrête tout.
+          (cd "$RUNNER_TEMP/audit" && ./cargo-audit audit --json --file "$verrou") > audit.json || true
+          code=0
+          "$RUNNER_TEMP/outil" catalogue failles audit.json > failles.json || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          echo "failles=$(cat failles.json)" >> "$GITHUB_OUTPUT"
+          [ "$code" = 1 ] || echo "suite=oui" >> "$GITHUB_OUTPUT"
+
+  construire-1:
+    name: Construire (1)
+    needs: lire
+    if: needs.lire.outputs.suite == 'oui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    outputs:
+      rapport: ${{ steps.construction.outputs.rapport }}
+    env: &entrees
+      DEMANDE: ${{ needs.lire.outputs.demande }}
+      DEPOT: ${{ needs.lire.outputs.depot }}
+    steps: &construction
+      - name: Installer l'outil
+        run: *installer
+
+      - name: Installer Rust
+        run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown --no-self-update
+
+      - name: Lire ce qui est figé
+        run: |
+          printf '%s' "$DEMANDE" > demande.json
+          # Du kit, seule l'étiquette que ce plugin prend, avec le commit que « lire » lui a trouvé.
+          printf '%s' "$DEPOT" | jq --raw-output '.kit // empty | "\(.commit)\trefs/tags/\(.etiquette)"' > kit
+
+      - name: Récupérer le commit figé
+        run: *recuperer
+
+      - name: Le juger ici aussi
+        run: |
+          "$RUNNER_TEMP/outil" catalogue depot auteur --demande demande.json --kit kit --arbre arbre --empreintes empreintes > depot.json
+
+      # À partir d'ici, le code de l'auteur a tourné sur cette machine : plus rien de ce qu'elle dit n'est sûr.
+      - name: Construire et essayer dans la boîte
+        id: construction
+        run: |
+          export CARGO_HOME="$RUNNER_TEMP/cargo" RUSTUP_TOOLCHAIN="$RUST"
+          plugin="$PWD/auteur/$(jq --raw-output .dossier depot.json)"
+          code=0
+          "$RUNNER_TEMP/outil" build "$plugin" --locked --rapport "$RUNNER_TEMP/rapport.json" || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          echo "rapport=$(head --bytes 4096 "$RUNNER_TEMP/rapport.json" | tr --delete '\r\n')" >> "$GITHUB_OUTPUT"
+          if [ "$code" = 0 ]; then
+            cp "$plugin/$(jq --raw-output .transport.module "$plugin/plugin.json")" "$RUNNER_TEMP/plugin.wasm"
+            echo "module=oui" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pour la relecture : ce module se rejuge en entier avant de paraître.
+      - name: Déposer le module
+        if: steps.construction.outputs.module == 'oui'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}
+          path: ${{ runner.temp }}/plugin.wasm
+          if-no-files-found: error
+          retention-days: 30
+
+  construire-2:
+    name: Construire (2)
+    needs: lire
+    if: needs.lire.outputs.suite == 'oui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    outputs:
+      rapport: ${{ steps.construction.outputs.rapport }}
+    env: *entrees
+    steps: *construction
+
+  repondre:
+    name: Répondre
+    needs: [lire, construire-1, construire-2]
+    # Même quand une étape a échoué : la personne doit savoir que le robot n'est pas allé au bout.
+    if: ${{ !cancelled() && needs.lire.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      issues: write # écrire la réponse sur la demande
+    steps:
+      - name: Installer l'outil
+        run: *installer
+
+      - name: Ranger ce que « lire » a rendu
+        env:
+          DEMANDE: ${{ needs.lire.outputs.demande }}
+          DEPOT: ${{ needs.lire.outputs.depot }}
+          FAILLES: ${{ needs.lire.outputs.failles }}
+          RENDU_1: ${{ needs.construire-1.outputs.rapport != '' }}
+          RENDU_2: ${{ needs.construire-2.outputs.rapport != '' }}
+        run: |
+          printf '%s' "$DEMANDE" > demande.json
+          printf '%s' "$DEPOT" > depot.json
+          printf '%s' "$FAILLES" > failles.json
+          # Un rapport rendu mais trop long pour l'étape suivante reste « illisible » : l'outil le refuse, et la personne le sait.
+          if [ "$RENDU_1" = true ]; then echo illisible > rapport-1.json; fi
+          if [ "$RENDU_2" = true ]; then echo illisible > rapport-2.json; fi
+
+      # Le code de l'auteur a tourné là-bas : il peut avoir rendu un rapport démesuré, que Linux refuse de passer. Chacun a donc son
+      # étape, qui a le droit d'échouer.
+      - name: Ranger le rapport 1
+        continue-on-error: true
+        env:
+          RAPPORT: ${{ needs.construire-1.outputs.rapport }}
+        run: if [ -n "$RAPPORT" ]; then printf '%s' "$RAPPORT" > rapport-1.json; fi
+
+      - name: Ranger le rapport 2
+        continue-on-error: true
+        env:
+          RAPPORT: ${{ needs.construire-2.outputs.rapport }}
+        run: if [ -n "$RAPPORT" ]; then printf '%s' "$RAPPORT" > rapport-2.json; fi
+
+      - name: Écrire la réponse
+        env:
+          COMPTE: ${{ github.event.issue.user.login }}
+        run: |
+          code=0
+          "$RUNNER_TEMP/outil" catalogue reponse --demande demande.json --depot depot.json --failles failles.json \
+            --rapport rapport-1.json --rapport rapport-2.json --compte "$COMPTE" --travail "$GITHUB_RUN_ID" > reponse.md || code=$?
+          [ "$code" != 2 ] && [ -s reponse.md ]
+
+      - name: Répondre sur la demande
+        env:
+          NUMERO: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment "$NUMERO" --repo "$GITHUB_REPOSITORY" --body-file reponse.md

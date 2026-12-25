@@ -1,0 +1,2 @@
+# Les versions que la bibliothèque a retirées, et pourquoi. L'app les arrête.
+# `modules` est rempli par l'outil. C'est l'index signé qui fait foi : ces lignes-ci ne sont jamais recopiées dedans.

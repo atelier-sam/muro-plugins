@@ -1,0 +1,33 @@
+name: Submit a plugin
+description: A new plugin, or a new version of yours. En français aussi.
+title: "[plugin] "
+labels: ["plugin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Two fields. Everything else is read from your plugin. The [rules](https://github.com/atelier-sam/muro-plugins#the-rules) are short.
+        Deux champs, le reste se lit dans ton plugin. Les [règles](https://github.com/atelier-sam/muro-plugins/blob/main/README.fr.md#les-règles) sont courtes.
+  - type: input
+    id: depot
+    attributes:
+      label: Repository
+      description: Public, on GitHub. If the plugin is in a folder, the robot finds the only `plugin.json`.
+      placeholder: https://github.com/you/your-plugin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The one in `plugin.json`. The tag is the same, with or without a `v`.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: droit
+    attributes:
+      label: Before you send
+      options:
+        - label: I have the right to publish this code, and the example contains no real data. / J'ai le droit de publier ce code, et l'exemple ne contient aucune donnée réelle.
+          required: true

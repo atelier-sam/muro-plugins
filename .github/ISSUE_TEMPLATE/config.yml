@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Write a plugin
+    url: https://github.com/atelier-sam/muro/blob/main/docs/plugins.en.md
+    about: The guide, with a working example. En français dans docs/plugins.md.
+  - name: Report a dangerous plugin
+    url: https://github.com/atelier-sam/muro-plugins/security/advisories/new
+    about: Please report it in private.
+  - name: A problem with the app
+    url: https://github.com/atelier-sam/muro/issues/new/choose
+    about: This repository is only for plugins.

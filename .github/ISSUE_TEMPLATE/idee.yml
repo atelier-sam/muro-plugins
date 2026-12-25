@@ -1,0 +1,11 @@
+name: Suggest a plugin
+description: A card you would like to see. En français aussi.
+title: "[idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: What should the card show? / Que doit montrer la carte ?
+    validations:
+      required: true

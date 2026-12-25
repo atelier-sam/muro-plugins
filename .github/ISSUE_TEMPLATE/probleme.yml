@@ -1,0 +1,18 @@
+name: Report a problem with a plugin
+description: A plugin that fails or shows something wrong. A dangerous one is reported in private. En français aussi.
+title: "[problem] "
+labels: ["problem"]
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+    validations:
+      required: true
+  - type: textarea
+    id: probleme
+    attributes:
+      label: What happens? / Que se passe-t-il ?
+      description: Never paste a password, a key or a private address. / Ne colle jamais un mot de passe, une clé ou une adresse privée.
+    validations:
+      required: true
