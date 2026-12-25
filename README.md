@@ -30,7 +30,7 @@ A refusal gives the number of the rule, or the step to redo when the form, the l
 
 ## What happens after the robot
 
-- **A first version is read by a person.** So is any version that changes what the plugin can do, its author, its repository, its name or its settings. There is no promised delay.
+- **A first version sent by someone else is read by a person.** So is any version that changes what the plugin can do, its author, its repository, its name or its settings. There is no promised delay.
 - **Any other update** comes out 48 hours after the checks. If your account was stolen, that leaves you time to say so.
 
 ## If you disagree, or want to leave
@@ -43,6 +43,6 @@ A refusal gives the number of the rule, or the step to redo when the form, the l
 
 The robot runs the author's code on a throwaway machine that holds no secret. Its report could still be wrong, because that code ran next to it. What counts for publishing is checked again elsewhere, from the module itself, without running the author's build.
 
-Two identical builds show that the module comes from this code and these dependencies, nothing more. A dependency can change what gets built without the plugin's code showing it. A person reads the first version, not every dependency or every update.
+Two identical builds show that the module comes from this code and these dependencies, nothing more. A dependency can change what gets built without the plugin's code showing it. The first version is read, not every dependency or every update.
 
 What protects you is the sandbox. An accepted plugin stays in it: it can't read your files, and it only reaches the sites it declares. It can still show wrong information, or send those sites what you typed into it. That's why the app shows them to you and asks first.

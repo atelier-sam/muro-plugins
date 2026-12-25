@@ -30,7 +30,7 @@ Un refus donne le numéro de la règle, ou l'étape à refaire quand c'est le fo
 
 ## Après le robot
 
-- **Une première version est lue par une personne.** De même pour toute version qui change ce que le plugin peut faire, son auteur, son dépôt, son nom ou ses réglages. Je ne promets pas de délai.
+- **La première version envoyée par quelqu'un d'autre est lue par une personne.** De même pour toute version qui change ce que le plugin peut faire, son auteur, son dépôt, son nom ou ses réglages. Je ne promets pas de délai.
 - **Toute autre mise à jour** paraît 48 heures après les contrôles. Si on a volé ton compte, ça te laisse le temps de le dire.
 
 ## Si tu n'es pas d'accord, ou si tu veux partir
@@ -43,6 +43,6 @@ Un refus donne le numéro de la règle, ou l'étape à refaire quand c'est le fo
 
 Le robot fait tourner le code de l'auteur sur une machine jetable, sans aucun secret. Son rapport peut quand même être faux, puisque ce code a tourné à côté de lui. Ce qui compte pour publier est contrôlé une seconde fois, ailleurs, à partir du module lui-même, sans relancer la construction.
 
-Deux constructions identiques montrent que le module vient de ce code et de ces dépendances-là, rien de plus. Une dépendance peut changer ce qui est construit sans que le code du plugin le montre. Une personne lit la première version, pas chaque dépendance ni chaque mise à jour.
+Deux constructions identiques montrent que le module vient de ce code et de ces dépendances-là, rien de plus. Une dépendance peut changer ce qui est construit sans que le code du plugin le montre. La lecture porte sur la première version, pas sur chaque dépendance ni sur chaque mise à jour.
 
 Ce qui te protège, c'est la boîte. Un plugin accepté y reste : il ne lit pas tes fichiers et ne joint que les sites qu'il annonce. Il peut quand même afficher une information fausse, ou envoyer à ces sites ce que tu y as saisi. C'est pourquoi l'app te les montre et demande ton accord.
