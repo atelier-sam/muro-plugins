@@ -1,0 +1,32 @@
+id = "flux-rss"
+version = "1.0.0"
+auteur = "atelier-sam"
+source = "https://github.com/atelier-sam/muro-plugin-rss"
+commit = "6bd51f4ccd18a2475f35643c6868599526166247"
+wasm = "https://muro.atelier-sam.fr/plugins/m/758ad1b0fb826dacec5d32476a5e0622714c65674c95a726027255c96f880248.wasm"
+sha256 = "758ad1b0fb826dacec5d32476a5e0622714c65674c95a726027255c96f880248"
+categorie = "infos"
+exemple = "{\"donnees\":{\"lignes\":[{\"texte\":\"How to replace a laptop keyboard ribbon\",\"valeur\":\"2 h\"},{\"texte\":\"Five tools I use every week\",\"valeur\":\"6 h\"},{\"texte\":\"A quieter fan for the living room server\",\"valeur\":\"1 d\"},{\"texte\":\"Cleaning a mechanical keyboard properly\",\"valeur\":\"2 d\"},{\"texte\":\"Why my old phone is now a camera\",\"valeur\":\"4 d\"},{\"texte\":\"Notes on a small solar setup\",\"valeur\":\"6 d\"}],\"titre\":\"The Workshop Notes\"},\"generated_at_epoch\":1798174979,\"schema\":1,\"status\":\"ok\"}"
+publie_le = 1798176865
+type = "carte"
+
+[controles]
+failles = 0
+reconstruit = true
+relu = true
+
+[description]
+en = "The latest headlines from a site you follow."
+fr = "Les derniers titres d'un site que tu suis."
+
+[mots_cles]
+en = ["news", "headlines", "blog", "articles"]
+fr = ["actualités", "journal", "blog", "articles"]
+
+[nom]
+en = "RSS feed"
+fr = "Flux RSS"
+
+[nouveautes]
+en = "First version."
+fr = "Première version."
