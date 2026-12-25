@@ -45,4 +45,4 @@ Le robot fait tourner le code de l'auteur sur une machine jetable, sans aucun se
 
 Deux constructions identiques montrent que le module vient de ce code et de ces dépendances-là, rien de plus. Une dépendance peut changer ce qui est construit sans que le code du plugin le montre. La lecture porte sur la première version, pas sur chaque dépendance ni sur chaque mise à jour.
 
-Ce qui te protège, c'est la boîte. Un plugin accepté y reste : il ne lit pas tes fichiers et ne joint que les sites qu'il annonce. Il peut quand même afficher une information fausse, ou envoyer à ces sites ce que tu y as saisi. C'est pourquoi l'app te les montre et demande ton accord.
+Ce qui te protège, c'est la boîte. Un plugin accepté y reste : il ne lit pas tes fichiers et ne joint que les sites qu'il annonce ou que tu saisis. Il peut quand même afficher une information fausse, ou envoyer à ces sites ce que tu y as saisi. C'est pourquoi l'app te les montre et demande ton accord.

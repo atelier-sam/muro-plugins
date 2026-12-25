@@ -45,4 +45,4 @@ The robot runs the author's code on a throwaway machine that holds no secret. It
 
 Two identical builds show that the module comes from this code and these dependencies, nothing more. A dependency can change what gets built without the plugin's code showing it. The first version is read, not every dependency or every update.
 
-What protects you is the sandbox. An accepted plugin stays in it: it can't read your files, and it only reaches the sites it declares. It can still show wrong information, or send those sites what you typed into it. That's why the app shows them to you and asks first.
+What protects you is the sandbox. An accepted plugin stays in it: it can't read your files, and it only reaches the sites it declares or you type in. It can still show wrong information, or send those sites what you typed into it. That's why the app shows them to you and asks first.
